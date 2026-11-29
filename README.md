@@ -31,6 +31,7 @@ veritabani/
     03_select.sql                      SELECT sorguları
     04_update.sql                      UPDATE sorguları
     05_delete.sql                      DELETE sorguları
+    06_ileri_sorgular.sql              ileri seviye SELECT sorguları (alt sorgu, EXISTS, HAVING...)
 dokumanlar/
     er_diyagrami.drawio
     er_diyagrami.svg / .png
@@ -40,7 +41,27 @@ web/SinemaApp/                         C# ASP.NET Core (.NET 5.0) web arayüzü
 v1/                                    projenin ilk (MySQL) sürümü
 ```
 
-## Web Arayüzünü Çalıştırma
+## Kurulum
+
+### Gereksinimler
+
+| Gereksinim | Açıklama |
+|---|---|
+| Windows | `System.Data.OleDb` ve Access sürücüsü yalnızca Windows'ta çalışır. |
+| .NET SDK | Proje `net5.0` hedefler. .NET 5 SDK yoksa daha yeni bir SDK (6, 8, 9, 10) ile de derlenir; çalıştırmak için aşağıdaki *roll forward* ayarı gerekir. |
+| Microsoft Access Database Engine | `Microsoft.ACE.OLEDB.12.0` sağlayıcısı. Office/Access kuruluysa genellikle vardır; yoksa [Microsoft Access Database Engine 2016 Redistributable](https://www.microsoft.com/en-us/download/details.aspx?id=54920) kurulmalıdır. |
+
+**Bit uyumu önemli:** Access sürücüsünün bit sayısı (32/64) ile `dotnet`'in bit sayısı aynı olmalıdır. Varsayılan `dotnet` 64-bit olduğu için 64-bit sürücü (`accessdatabaseengine_X64.exe`) gerekir.
+
+Sürücünün kurulu olup olmadığını PowerShell ile kontrol etmek için:
+
+```powershell
+(New-Object System.Data.OleDb.OleDbEnumerator).GetElements() | Select-Object SOURCES_NAME
+```
+
+Listede `Microsoft.ACE.OLEDB.12.0` görünmelidir.
+
+### Web Arayüzünü Çalıştırma
 
 Visual Studio ile `web/SinemaApp/SinemaApp.sln` dosyasını açıp çalıştırabilir veya komut satırından:
 
@@ -50,3 +71,36 @@ dotnet run
 ```
 
 komutuyla başlatabilirsiniz. Uygulama `veritabani/SinemaRezervasyon.accdb` dosyasına `System.Data.OleDb` (`Microsoft.ACE.OLEDB.12.0`) ile bağlanır.
+
+Bilgisayarda .NET 5 runtime'ı yoksa (yalnızca daha yeni bir .NET kuruluysa) uygulamayı yeni runtime üzerinde çalıştırmak için:
+
+```powershell
+cd web/SinemaApp
+$env:DOTNET_ROLL_FORWARD = "Major"
+dotnet run
+```
+
+### Farklı bir veritabanı dosyası kullanmak
+
+Veritabanı yolu `appsettings.json` içindeki `AccessDosyasi` ayarından okunur (`web/SinemaApp` klasörüne göre). Asıl dosyayı bozmadan denemek için veritabanının bir kopyasını oluşturup ortam değişkeniyle gösterebilirsiniz:
+
+```powershell
+Copy-Item ..\..\veritabani\SinemaRezervasyon.accdb $env:TEMP\deneme.accdb
+$env:AccessDosyasi = "$env:TEMP\deneme.accdb"
+dotnet run
+```
+
+### SQL dosyalarını çalıştırma
+
+`veritabani/*.sql` dosyaları Access SQL sözdizimiyle yazılmıştır (`#tarih#`, `IIf`, `DateAdd('n', ...)`). Access bir seferde tek sorgu çalıştırır: `SinemaRezervasyon.accdb` dosyasını açın, **Oluştur > Sorgu Tasarımı > SQL Görünümü** ile her sorguyu ayrı ayrı yapıştırıp çalıştırın.
+
+## Sorun Giderme
+
+| Hata | Sebep / Çözüm |
+|---|---|
+| `The 'Microsoft.ACE.OLEDB.12.0' provider is not registered on the local machine` | Access sürücüsü kurulu değil veya bit sayısı uyuşmuyor. 64-bit `dotnet` için 64-bit Access Database Engine kurun. Office 32-bit kuruluysa 64-bit sürücü kurulumu hata verir; bu durumda kurulumu komut satırından `/quiet` parametresiyle çalıştırmak veya 32-bit `dotnet` (x86) kullanmak gerekir. |
+| `You must install or update .NET to run this application` / `Framework 'Microsoft.NETCore.App', version '5.0.0' was not found` | .NET 5 runtime'ı yok. Yukarıdaki `DOTNET_ROLL_FORWARD=Major` ayarını kullanın veya .NET 5 runtime'ını kurun. |
+| `warning NETSDK1138: The target framework 'net5.0' is out of support` | Yalnızca uyarıdır, derleme başarılı olur. |
+| `Could not find file '...SinemaRezervasyon.accdb'` | Uygulama `web/SinemaApp` dışından başlatılmış olabilir. `cd web/SinemaApp` ile klasöre girip çalıştırın veya `AccessDosyasi` ayarına tam yol verin. |
+| `The database has been placed in a state by user ... that prevents it from being opened or locked` / dosya kilitli | Veritabanı Access'te tasarım görünümünde açık. Access'i kapatın (`.laccdb` kilit dosyası silinir) ve tekrar deneyin. |
+| `Operation must use an updateable query` | Uygulamanın `veritabani` klasörüne yazma izni yok (ör. salt okunur klasör, OneDrive senkronizasyonu). Projeyi yazılabilir bir klasöre taşıyın. |
