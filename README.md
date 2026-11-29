@@ -22,6 +22,7 @@ Sinemaların benzersiz bir numarası, adı, adresi ve birden fazla telefon numar
 ## Klasör Yapısı
 
 ```
+Proje_Sunumu_Sinema_Rezervasyon.pptx   proje sunumu
 Proje_Raporu_Sinema_Rezervasyon.docx   proje raporu (Sorular 1-6)
 veritabani/
     SinemaRezervasyon.accdb            MS Access veritabanı dosyası
