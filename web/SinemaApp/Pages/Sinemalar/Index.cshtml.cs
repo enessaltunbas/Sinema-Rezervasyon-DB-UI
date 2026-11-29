@@ -43,9 +43,11 @@ namespace SinemaApp.Pages.Sinemalar
         {
             try
             {
-                db.Calistir("DELETE FROM SINEMA_TELEFON WHERE sinema_no = ?", id);
-                db.Calistir("DELETE FROM SALON WHERE sinema_no = ?", id);
-                db.Calistir("DELETE FROM SINEMA WHERE sinema_no = ?", id);
+                // Tek transaction: sinema silinemezse telefon ve salonları da silinmez
+                db.TopluCalistir(
+                    ("DELETE FROM SINEMA_TELEFON WHERE sinema_no = ?", new object[] { id }),
+                    ("DELETE FROM SALON WHERE sinema_no = ?", new object[] { id }),
+                    ("DELETE FROM SINEMA WHERE sinema_no = ?", new object[] { id }));
                 TempData["Mesaj"] = "Sinema silindi.";
             }
             catch (Exception ex)

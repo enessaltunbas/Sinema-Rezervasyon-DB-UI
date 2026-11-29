@@ -54,8 +54,10 @@ namespace SinemaApp.Pages.Musteriler
         {
             try
             {
-                db.Calistir("DELETE FROM MUSTERI_TELEFON WHERE musteri_no = ?", id);
-                db.Calistir("DELETE FROM MUSTERI WHERE musteri_no = ?", id);
+                // Tek transaction: müşteri silinemezse telefonları da silinmez
+                db.TopluCalistir(
+                    ("DELETE FROM MUSTERI_TELEFON WHERE musteri_no = ?", new object[] { id }),
+                    ("DELETE FROM MUSTERI WHERE musteri_no = ?", new object[] { id }));
                 TempData["Mesaj"] = "Müşteri silindi.";
             }
             catch (Exception ex)

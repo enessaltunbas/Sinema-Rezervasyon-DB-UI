@@ -97,6 +97,29 @@ namespace SinemaApp.Data
             return cmd.ExecuteNonQuery();
         }
 
+        // Birden fazla komutu tek transaction içinde çalıştırır:
+        // komutlardan biri hata verirse öncekiler de geri alınır (ya hepsi ya hiçbiri)
+        public void TopluCalistir(params (string Sql, object[] Parametreler)[] komutlar)
+        {
+            using var con = BaglantiAc();
+            using var tx = con.BeginTransaction();
+            try
+            {
+                foreach (var (sql, prm) in komutlar)
+                {
+                    using var cmd = KomutOlustur(con, sql, prm);
+                    cmd.Transaction = tx;
+                    cmd.ExecuteNonQuery();
+                }
+                tx.Commit();
+            }
+            catch
+            {
+                tx.Rollback();
+                throw;
+            }
+        }
+
         public long Ekle(string sql, params object[] parametreler)
         {
             using var con = BaglantiAc();
@@ -194,11 +217,14 @@ namespace SinemaApp.Data
         public long RezervasyonYap(int musteriNo, int gosterimNo, int koltukNo)
         {
             var g = Satir(@"
-                SELECT g.gosterim_no, sa.kapasite
+                SELECT g.gosterim_no, g.tarih, g.baslangic_saati, sa.kapasite
                 FROM GOSTERIM AS g
                 INNER JOIN SALON AS sa ON (g.sinema_no = sa.sinema_no AND g.salon_no = sa.salon_no)
                 WHERE g.gosterim_no = ?", gosterimNo);
             if (g == null) throw new InvalidOperationException("Gösterim bulunamadı.");
+
+            if (GosterimBasladi(g["tarih"], g["baslangic_saati"]))
+                throw new InvalidOperationException("Bu gösterim başlamış veya geçmiş, bilet satışı yapılamaz.");
 
             int kapasite = Convert.ToInt32(g["kapasite"]);
             if (koltukNo < 1 || koltukNo > kapasite)
@@ -217,9 +243,36 @@ namespace SinemaApp.Data
                 musteriNo, gosterimNo, DateTime.Now, koltukNo);
         }
 
+        // Gösterimin başlangıç anı (tarih + saat) şu andan önceyse true döner
+        public static bool GosterimBasladi(object tarih, object baslangicSaati)
+        {
+            var baslangic = Convert.ToDateTime(tarih).Date + Bicim.SaatDegeri(baslangicSaati);
+            return baslangic <= DateTime.Now;
+        }
+
         public static string HataMesaji(Exception ex)
         {
             var m = ex.Message ?? "İşlem sırasında hata oluştu.";
+
+            // Access hata numarası SQLState alanında gelir ve Windows/Office dilinden bağımsızdır
+            if (ex is OleDbException ole && ole.Errors.Count > 0)
+            {
+                var tablo = System.Text.RegularExpressions.Regex.Match(m, "'([^']+)'").Groups[1].Value;
+                switch (ole.Errors[0].SQLState)
+                {
+                    case "3022": // benzersiz alan / birincil anahtar tekrarı
+                        return "Bu kayıt zaten var (benzersiz olması gereken bir alan tekrar edildi).";
+                    case "3200": // bağlı alt kayıtlar var
+                        return tablo.Length > 0
+                            ? $"Bu kayda bağlı kayıtlar ({tablo} tablosunda) olduğu için silinemez."
+                            : "Bu kayda bağlı başka kayıtlar olduğu için silinemez.";
+                    case "3201": // ilişkili üst kayıt yok
+                        return tablo.Length > 0
+                            ? $"Seçilen ilişkili kayıt ({tablo} tablosunda) bulunamadı."
+                            : "Seçilen ilişkili kayıt bulunamadı.";
+                }
+            }
+
             if (m.Contains("unique", StringComparison.OrdinalIgnoreCase) ||
                 m.Contains("duplicate", StringComparison.OrdinalIgnoreCase))
                 return "Bu kayıt zaten var (benzersiz olması gereken bir alan tekrar edildi).";

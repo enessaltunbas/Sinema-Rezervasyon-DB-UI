@@ -50,6 +50,13 @@ namespace SinemaApp.Data
             return TimeSpan.Zero;
         }
 
+        // Ekranda gösterilecek yüzde: 12,5 -> "%12,5"
+        public static string Yuzde(double deger) => "%" + deger.ToString("0.#", tr);
+
+        // CSS width değeri: Türkçe kültürde ondalık ayıracı virgül olduğu için InvariantCulture kullanılır
+        public static string CssYuzde(double deger) =>
+            Math.Clamp(deger, 0, 100).ToString("0.##", CultureInfo.InvariantCulture) + "%";
+
         // 1 -> A1, 11 -> B1 ... (her sırada 10 koltuk)
         public const int SiraBasinaKoltuk = 10;
 

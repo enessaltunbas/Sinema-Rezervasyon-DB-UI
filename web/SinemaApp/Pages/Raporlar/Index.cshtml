@@ -100,4 +100,91 @@
             </table>
         </div>
     </div>
+
+    <div class="col-lg-5 mb-4">
+        <div class="card mb-4">
+            <div class="card-header bg-white"><b>Tür Bazında Hasılat</b></div>
+            <div class="card-body">
+                @{
+                    decimal enYuksekTur = 0;
+                    foreach (DataRow t in Model.TurHasilat.Rows)
+                        enYuksekTur = Math.Max(enYuksekTur, Convert.ToDecimal(t["hasilat"]));
+                }
+                @foreach (DataRow t in Model.TurHasilat.Rows)
+                {
+                    var hasilat = Convert.ToDecimal(t["hasilat"]);
+                    var oran = enYuksekTur > 0 ? (double)(hasilat / enYuksekTur) * 100 : 0;
+                    <div class="mb-2">
+                        <div class="d-flex justify-content-between small">
+                            <span>@t["tur"] <span class="text-muted">(@t["odenen_bilet"] bilet)</span></span>
+                            <b>@Bicim.Para(hasilat)</b>
+                        </div>
+                        <div class="progress" style="height:10px">
+                            <div class="progress-bar bg-info" style="width:@Bicim.CssYuzde(oran)"></div>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header bg-white"><b>Ödeme Durumu Dağılımı</b></div>
+            <div class="card-body">
+                <div class="progress mb-3" style="height:22px">
+                    @foreach (DataRow o in Model.OdemeDagilimi.Rows)
+                    {
+                        var oran = Model.ToplamRezervasyon > 0 ? 100.0 * Convert.ToInt32(o["adet"]) / Model.ToplamRezervasyon : 0;
+                        <div class="progress-bar bg-@Bicim.DurumRenk(o["odeme_durumu"])" style="width:@Bicim.CssYuzde(oran)"
+                             title="@Bicim.DurumYazi(o["odeme_durumu"]): @o["adet"]">@Bicim.Yuzde(oran)</div>
+                    }
+                </div>
+                <ul class="list-unstyled small mb-0">
+                    @foreach (DataRow o in Model.OdemeDagilimi.Rows)
+                    {
+                        <li class="d-flex justify-content-between">
+                            <span><span class="badge badge-@Bicim.DurumRenk(o["odeme_durumu"])">&nbsp;</span> @Bicim.DurumYazi(o["odeme_durumu"])</span>
+                            <span>@o["adet"] rezervasyon</span>
+                        </li>
+                    }
+                    <li class="d-flex justify-content-between border-top mt-1 pt-1">
+                        <b>Toplam</b><b>@Model.ToplamRezervasyon rezervasyon</b>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card mb-4">
+    <div class="card-header bg-white d-flex justify-content-between">
+        <b>Gösterim Doluluk Oranları</b>
+        <span class="small text-muted">İptal edilen rezervasyonlar sayılmaz</span>
+    </div>
+    <table class="table table-sm mb-0">
+        <thead class="thead-light">
+            <tr><th>Seans</th><th>Film</th><th>Sinema / Salon</th><th style="width:35%">Doluluk</th><th class="text-right">Koltuk</th></tr>
+        </thead>
+        <tbody>
+            @foreach (DataRow d in Model.Doluluk.Rows)
+            {
+                var yuzde = Convert.ToDouble(d["yuzde"]);
+                <tr>
+                    <td class="text-nowrap">
+                        <a asp-page="/Gosterimler/Bilet" asp-route-id="@d["gosterim_no"]">@Bicim.Tarih(d["tarih"]) @Bicim.Saat(d["baslangic_saati"])</a>
+                    </td>
+                    <td>@d["film_adi"]</td>
+                    <td>@d["sinema_adi"] / @d["salon_adi"]</td>
+                    <td class="align-middle">
+                        <div class="d-flex align-items-center">
+                            <div class="progress flex-grow-1 mr-2" style="height:10px">
+                                <div class="progress-bar @SinemaApp.Pages.Raporlar.IndexModel.DolulukRenk(yuzde)" style="width:@Bicim.CssYuzde(yuzde)"></div>
+                            </div>
+                            <span class="small text-nowrap">@Bicim.Yuzde(yuzde)</span>
+                        </div>
+                    </td>
+                    <td class="text-right">@d["dolu_koltuk"] / @d["kapasite"]</td>
+                </tr>
+            }
+        </tbody>
+    </table>
 </div>

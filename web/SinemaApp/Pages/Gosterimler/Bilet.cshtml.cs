@@ -35,7 +35,7 @@ namespace SinemaApp.Pages.Gosterimler
                 DoluKoltuklar.Add(Convert.ToInt32(r["koltuk_no"]));
 
             Musteriler = db.Tablo("SELECT musteri_no, ad, soyad, eposta FROM MUSTERI ORDER BY ad, soyad");
-            Gecmis = false;
+            Gecmis = Db.GosterimBasladi(Gosterim["tarih"], Gosterim["baslangic_saati"]);
             return true;
         }
 
